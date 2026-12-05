@@ -16,7 +16,7 @@ Hortidex is distributed through GitHub, not RubyGems. Add it to your `Gemfile`
 pinned to a release tag:
 
 ```ruby
-gem "hortidex", github: "agnessa/hortidex", tag: "v2.2.0"
+gem "hortidex", github: "agnessa/hortidex", tag: "v2.3.0"
 ```
 
 ## Database setup
@@ -46,6 +46,7 @@ This creates three tables.
 | `upov_code`        | string   | UPOV code; present for taxa sourced from GENIE                                                                                                                   |
 | `gbif_id`          | string   | GBIF taxon key; unique where present                                                                                                                             |
 | `life_form`        | string   | Optional. POWO life form description, verbatim (e.g. `shrub or tree`); nil when POWO has none                                                                    |
+| `acronym`          | string   | Optional. Weber-Kew three-letter family acronym (e.g. `ROS` for Rosaceae); family rows only, nil when the family has no published acronym                       |
 | `ancestor_path`    | ltree    | Materialised path of `id` segments for ancestor/descendant queries                                                                                               |
 | `search_vector`    | tsvector | Full-text index over `scientific_name`                                                                                                                           |
 | `hortidex_version` | string   | Dataset release this row was last backed by an upstream source; carry-over rows keep an older value                                                              |
@@ -101,11 +102,51 @@ Apply the current gem version to the database:
 bin/rails taxonomy:apply
 ```
 
-`life_form` is optional. Installs created before 2.1.0 keep working without it, and `taxonomy:apply` prints a warning that the data was skipped. To receive it, add the column and re-apply:
+`life_form` (added in 2.1.0) and `acronym` (added in 2.3.0) are optional. Installs created before them keep working, and `taxonomy:apply` prints a warning that the data was skipped. To receive it, add the column(s) and re-apply:
 
 ```ruby
 add_column :taxon_concepts, :life_form, :string
+add_column :taxon_concepts, :acronym, :string
 ```
+
+### Example
+
+What you get for sour cherry, *Prunus cerasus*, and its family, with the model concern ([below](#model-concern)) included. Values are from the 2.3.0 data; ids are shortened.
+
+```ruby
+cherry = TaxonConcept.find_by!(scientific_name: "Prunus cerasus", source: "powo")
+cherry.rank         # => "species"
+cherry.status       # => "accepted"
+cherry.authorship   # => "L."
+cherry.powo_id      # => "729574-1"
+cherry.upov_code    # => "PRUNU_CSS"
+cherry.life_form    # => "tree"
+cherry.name_parts   # => [["Prunus cerasus", true]]
+
+TaxonConcept.find(cherry.ancestor_path_ids).map { [_1.rank, _1.scientific_name] }
+# => [["family", "Rosaceae"], ["genus", "Prunus"], ["species", "Prunus cerasus"]]
+
+family = cherry.parent.parent
+family.scientific_name  # => "Rosaceae"
+family.acronym          # => "ROS"
+
+cherry.common_names.where(locale: "en").pluck(:name).sort
+# => ["Maraschino cherry", "dwarf cherry", "morello cherry", "pie cherry", "sour cherry", "tart cherry"]
+cherry.common_names.where(locale: "de").pluck(:name).sort
+# => ["Maraschino-Kirsche", "Sauerkirsche", "Sauerkirschenbaum", "Weichsel"]
+
+cherry.children.count                  # => 331
+cherry.children.distinct.pluck(:rank, :source)
+# => [["cultivar", "eupvp"]]  registered EU PVP varieties, e.g. "Prunus cerasus 'Rheinländische Schattenmorelle'"
+```
+
+The same rows in `taxon_concepts`:
+
+| id         | rank     | source | scientific_name   | authorship | parent_id  | powo_id    | upov_code   | life_form | acronym |
+|------------|----------|--------|-------------------|------------|------------|------------|-------------|-----------|---------|
+| `f0f4f4fc…` | family   | powo   | Rosaceae          |            |            |            |             |           | ROS     |
+| `34401c40…` | genus    | powo   | Prunus            | L.         | `f0f4f4fc…` | 30003057-2 | PRUNU       |           |         |
+| `c0a76097…` | species  | powo   | Prunus cerasus    | L.         | `34401c40…` | 729574-1   | PRUNU_CSS   | tree      |         |
 
 ## Versioning
 
@@ -193,9 +234,13 @@ safe_join(taxon_concept.name_parts.map { |text, italic|
 
 ## Attribution
 
-Licence and citation details for each upstream source (POWO/WCVP, UPOV GENIE, EU Plant Variety Portal) are shipped with the gem and available as structured data via `Hortidex::Attribution`:
+Licence and citation details for each upstream source (POWO/WCVP, UPOV GENIE, EU Plant Variety Portal, Weber-Kew family acronyms) are shipped with the gem and available as structured data via `Hortidex::Attribution`:
 
 ```ruby
+Hortidex::Attribution.dataset.to_s     # "hortidex 2.3.0 (https://github.com/agnessa/hortidex)"
+Hortidex::Attribution.dataset.to_html  # linked name and version, for a heading such as
+                                       # "Plant data from hortidex 2.3.0, compiled from:"
+
 Hortidex::Attribution.sources.each do |source|
   puts source.name           # "WCVP: World Checklist of Vascular Plants"
   puts source.rightsholder   # "Royal Botanic Gardens, Kew"
@@ -207,5 +252,9 @@ end
 
 Hortidex::Attribution["powo"] # look up a single source by id
 ```
+
+`dataset` describes hortidex itself (`name`, `url`, `version`), so a credits page can link it once above the sources. It declares no licence of its own: each part of the data stays under its source's licence.
+
+`references` lists further works the data draws on beyond the main `citation` (empty when there are none), as the same structured citation objects, with `to_s` / `to_html`. Weber-Kew has no stated licence, so its `license.name` and `license.url` are nil.
 
 Each `citation` is a structured object (`author`, `year`, `title`, `container`, `url`, `accessed_on`) so that consumers can lay the parts out themselves, or use the ready-made `to_s` / `to_html` renderings. This data is hand-maintained alongside each taxonomy update — see [data/attribution.yml](data/attribution.yml) — so the wording and access dates always match the data you received with this gem version.

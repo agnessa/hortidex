@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.3.0] — 2026-12-05
+
+Adds Weber-Kew family acronyms on the same data snapshot as 2.1.0. No ids changed
+and no concordance entries were added, so this applies as a straight upsert.
+
+- Add an optional `taxon_concepts.acronym` column: the Weber-Kew three-letter family
+  acronym (e.g. `ROS` for Rosaceae), on family rows only. 449 of the 457 published
+  families have one; the rest have no published acronym and stay nil. New installs
+  get it from the install migration. Existing installs keep working without it, and
+  `taxonomy:apply` warns that the data was skipped; to receive it, run
+  `add_column :taxon_concepts, :acronym, :string` and re-apply.
+- Add a `weber_kew` source to `data/attribution.yml`, and `Attribution::Source#references`:
+  further works the data draws on beyond the main citation (for Weber-Kew, Weber 1982
+  and Nickrent 2010), as `Citation` records with `to_s` / `to_html`.
+- Add `Hortidex::Attribution.dataset`: hortidex itself (name, repo url, gem version)
+  with `to_s` / `to_html`, so a credits page can link it once above the sources.
+
 ## [2.2.0] — 2026-11-22
 
 Code-only release: the bundled data is the same snapshot as 2.1.0.

@@ -31,7 +31,7 @@ RSpec.describe Hortidex::ApplyTask do
         parent_id uuid, accepted_name_id uuid,
         ancestor_path ltree,
         powo_id text, upov_code text, gbif_id text,
-        hortidex_version text, life_form text
+        hortidex_version text, life_form text, acronym text
       )
     SQL
     conn.execute(<<~SQL)
@@ -120,30 +120,32 @@ RSpec.describe Hortidex::ApplyTask do
     end
   end
 
-  describe "life_form" do
+  describe "optional columns" do
     let(:id) { SecureRandom.uuid }
 
     before do
       empty_concordance
-      gz_csv(File.join(data_dir, "taxon_concepts.csv.gz"), TC_HEADERS + ["life_form"],
-        [[id, "species", "powo", "accepted", "Rosa canina", "L.",
-          nil, nil, nil, nil, nil, nil, "2.1.0", "shrub"]])
+      gz_csv(File.join(data_dir, "taxon_concepts.csv.gz"), TC_HEADERS + %w[life_form acronym],
+        [[id, "family", "powo", "accepted", "Rosaceae", "Juss.",
+          nil, nil, nil, nil, nil, nil, "2.3.0", "shrub", "ROS"]])
     end
 
-    it "applies life_form, including over an existing row" do
+    it "applies life_form and acronym, including over an existing row" do
       task.run
-      conn.execute("UPDATE taxon_concepts SET life_form = 'stale'")
+      conn.execute("UPDATE taxon_concepts SET life_form = 'stale', acronym = 'OLD'")
       task.run
-      expect(conn.select_value("SELECT life_form FROM taxon_concepts")).to eq("shrub")
+      expect(conn.select_rows("SELECT life_form, acronym FROM taxon_concepts")).to eq([%w[shrub ROS]])
     end
 
-    context "when the install has no life_form column" do
-      before { conn.execute("ALTER TABLE taxon_concepts DROP COLUMN life_form") }
-      after { conn.execute("ALTER TABLE taxon_concepts ADD COLUMN life_form text") }
+    %w[life_form acronym].each do |column|
+      context "when the install has no #{column} column" do
+        before { conn.execute("ALTER TABLE taxon_concepts DROP COLUMN #{column}") }
+        after { conn.execute("ALTER TABLE taxon_concepts ADD COLUMN #{column} text") }
 
-      it "applies the rest of the row and warns" do
-        expect { task.run }.to output(/no life_form column/).to_stderr
-        expect(conn.select_value("SELECT scientific_name FROM taxon_concepts")).to eq("Rosa canina")
+        it "applies the rest of the row and warns" do
+          expect { task.run }.to output(/no #{column} column/).to_stderr
+          expect(conn.select_value("SELECT scientific_name FROM taxon_concepts")).to eq("Rosaceae")
+        end
       end
     end
   end

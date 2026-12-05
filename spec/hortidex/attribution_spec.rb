@@ -5,7 +5,26 @@ require "spec_helper"
 RSpec.describe Hortidex::Attribution do
   describe ".sources" do
     it "loads one source per upstream dataset, in order" do
-      expect(described_class.sources.map(&:id)).to eq(%w[powo upov eupvp])
+      expect(described_class.sources.map(&:id)).to eq(%w[powo upov eupvp weber_kew])
+    end
+
+    it "exposes references, empty when a source lists none" do
+      weber, nickrent = described_class["weber_kew"].references
+
+      expect(weber.to_s).to eq(
+        "Weber WA (1982). Mnemonic three-letter acronyms for the families of vascular plants: " \
+        "a device for more effective herbarium curation. Taxon 31: 74–88."
+      )
+      expect(nickrent.to_s).to eq(
+        "Nickrent DL (2010). Acronyms for recently proposed angiosperm families. " \
+        "Journal of the Botanical Research Institute of Texas 4: 257. " \
+        "Available at: https://nickrentlab.siu.edu/NickrentPDFs/Nickrent2010JBRIT.pdf. Accessed 2026-12-05."
+      )
+      expect(described_class["powo"].references).to eq([])
+    end
+
+    it "gives a source without a stated licence an empty License" do
+      expect(described_class["weber_kew"].license).to have_attributes(name: nil, url: nil)
     end
 
     it "exposes the structured fields for a source" do
@@ -33,6 +52,16 @@ RSpec.describe Hortidex::Attribution do
       expect(citation.title).to eq("WCVP: World Checklist of Vascular Plants")
       expect(citation.url).to eq("https://doi.org/10.34885/egs6-cp24")
       expect(citation.accessed_on).to eq("2026-06-04")
+    end
+  end
+
+  describe ".dataset" do
+    it "describes hortidex itself, at the gem version" do
+      dataset = described_class.dataset
+
+      expect(dataset.to_s).to eq("hortidex #{Hortidex::VERSION} (https://github.com/agnessa/hortidex)")
+      expect(dataset.to_html)
+        .to eq(%(<a href="https://github.com/agnessa/hortidex">hortidex</a> #{Hortidex::VERSION}))
     end
   end
 

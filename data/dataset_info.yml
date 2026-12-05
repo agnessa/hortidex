@@ -41,9 +41,13 @@
 #                             elsewhere (e.g. a family whose only genus moved, or which
 #                             was merged) -> redirect to the surviving taxon
 #   upov_remap                a UPOV code moved to a different taxon between releases
+#
+# family_acronyms: Weber three-letter code coverage of published accepted
+#   families, by source (see data/family_acronyms.csv); missing = no
+#   published code (left nil).
 ---
-version: 2.1.0
-generated_at: '2026-11-08'
+version: 2.3.0
+generated_at: '2026-12-05'
 source:
   powo:
     total: 1448984
@@ -186,3 +190,17 @@ comparison:
     database: 124187
     published: 124187
     delta: -39804
+family_acronyms:
+  families: 457
+  by_source:
+    nickrent_2010: 1
+    snow_2009: 448
+  missing:
+  - Cystodiaceae
+  - Hypodematiaceae
+  - Kewaceae
+  - Lonchitidaceae
+  - Macarthuriaceae
+  - Mazaceae
+  - Petenaeaceae
+  - Tiganophytaceae

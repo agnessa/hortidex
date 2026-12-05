@@ -72,3 +72,36 @@
     title: "EU Plant Variety Portal"
     url: "https://ec.europa.eu/food/plant-variety-portal/"
     accessed_on: "2026-11-08"
+
+- id: weber_kew
+  name: "Weber-Kew three-letter family acronyms"
+  rightsholder: null
+  url: "https://conps.org/wp-content/uploads/2015/04/ACROS.pdf"
+  license: null
+  description: >-
+    Family acronyms are standard codes from the botanical literature (Weber 1982
+    and later additions), from Neil Snow's consolidated list plus Nickrent 2010.
+  modifications: >-
+    Matched to WCVP accepted families by exact name without any mapping. The list
+    is indexed both by family and by acronym; where the two indexes disagree, the
+    acronym index is used.
+  citation:
+    author: "Snow N"
+    year: 2009
+    title: "Three-letter family acronyms for vascular plants"
+    container: "Colorado Native Plant Society"
+    url: "https://conps.org/wp-content/uploads/2015/04/ACROS.pdf"
+    accessed_on: "2026-12-05"
+  references:
+    - author: "Weber WA"
+      year: 1982
+      title: >-
+        Mnemonic three-letter acronyms for the families of vascular plants: a
+        device for more effective herbarium curation
+      container: "Taxon 31: 74–88"
+    - author: "Nickrent DL"
+      year: 2010
+      title: "Acronyms for recently proposed angiosperm families"
+      container: "Journal of the Botanical Research Institute of Texas 4: 257"
+      url: "https://nickrentlab.siu.edu/NickrentPDFs/Nickrent2010JBRIT.pdf"
+      accessed_on: "2026-12-05"

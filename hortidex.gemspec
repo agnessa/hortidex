@@ -29,7 +29,7 @@ Gem::Specification.new do |spec|
     "changelog_uri" => "https://github.com/agnessa/hortidex/blob/main/CHANGELOG.md"
   }
 
-  spec.required_ruby_version = ">= 3.3"
+  spec.required_ruby_version = ">= 3.4"
 
   spec.add_dependency "activesupport", ">= 7.0"
   spec.add_dependency "activerecord", ">= 7.0"

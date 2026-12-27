@@ -6,7 +6,7 @@ Source, licence, and citation for each bundled dataset live in [`data/attributio
 
 ## Requirements
 
-- Ruby 3.3+
+- Ruby 3.4+
 - PostgreSQL with the `ltree` extension
 - ActiveRecord 7+
 

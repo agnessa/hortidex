@@ -48,7 +48,7 @@ This creates three tables.
 | `life_form`        | string   | Optional. POWO life form description, verbatim (e.g. `shrub or tree`); nil when POWO has none                                                                    |
 | `acronym`          | string   | Optional. Weber-Kew three-letter family acronym (e.g. `ROS` for Rosaceae); family rows only, nil when the family has no published acronym                       |
 | `ancestor_path`    | ltree    | Materialised path of `id` segments for ancestor/descendant queries                                                                                               |
-| `search_vector`    | tsvector | Full-text index over `scientific_name`                                                                                                                           |
+| `search_vector`    | tsvector | Full-text index over `scientific_name` and common names; refreshed by `taxonomy:apply`                                                                           |
 | `hortidex_version` | string   | Dataset release this row was last backed by an upstream source; carry-over rows keep an older value                                                              |
 
 **`common_names`** — vernacular names, one row per name per locale per taxon.
@@ -56,7 +56,7 @@ This creates three tables.
 | Column             | Type    | Notes                                             |
 |--------------------|---------|---------------------------------------------------|
 | `taxon_concept_id` | uuid    | FK → `taxon_concepts`                             |
-| `locale`           | string  | BCP 47 language tag (`en`, `de`, `fr`, `es`)      |
+| `locale`           | string  | BCP 47 tag (`en`, `de`, `es`, `fr`, `pl`, `pt`)   |
 | `name`             | string  | Common name                                       |
 | `preferred`        | boolean | Whether this is the preferred name for the locale |
 | `source`           | string  | Source dataset                                    |

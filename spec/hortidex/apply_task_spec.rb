@@ -31,7 +31,8 @@ RSpec.describe Hortidex::ApplyTask do
         parent_id uuid, accepted_name_id uuid,
         ancestor_path ltree,
         powo_id text, upov_code text, gbif_id text,
-        hortidex_version text, life_form text, acronym text
+        hortidex_version text, life_form text, acronym text,
+        search_vector tsvector
       )
     SQL
     conn.execute(<<~SQL)
@@ -40,6 +41,10 @@ RSpec.describe Hortidex::ApplyTask do
         taxon_concept_id uuid,
         locale text, name text, source text, preferred boolean
       )
+    SQL
+    # Consumers may enforce this themselves, so the apply must never break it.
+    conn.execute(<<~SQL)
+      CREATE UNIQUE INDEX one_preferred_per_locale ON common_names (taxon_concept_id, locale) WHERE preferred
     SQL
     conn.execute(<<~SQL)
       CREATE TABLE taxonomy_apply_runs (
@@ -201,6 +206,17 @@ RSpec.describe Hortidex::ApplyTask do
         expect(conn.select_value("SELECT parent_id FROM taxon_concepts WHERE id = '#{child}'::uuid")).to eq(new_id)
         expect(conn.select_value("SELECT taxon_concept_id FROM common_names WHERE id = '#{cn}'::uuid")).to eq(new_id)
       end
+
+      it "keeps the surviving taxon's preferred name when both had one" do
+        conn.execute(<<~SQL)
+          INSERT INTO common_names (id, taxon_concept_id, locale, name, preferred) VALUES
+            (gen_random_uuid(), '#{old_id}'::uuid, 'en', 'Old', true),
+            (gen_random_uuid(), '#{new_id}'::uuid, 'en', 'Survivor', true)
+        SQL
+        task.run
+        expect(conn.select_values("SELECT name FROM common_names WHERE preferred")).to eq(["Survivor"])
+        expect(conn.select_value("SELECT COUNT(*) FROM common_names").to_i).to eq(2)
+      end
     end
   end
 
@@ -272,6 +288,61 @@ RSpec.describe Hortidex::ApplyTask do
       task.run
       row = conn.select_one("SELECT name FROM common_names WHERE id = #{conn.quote(cn_id)}::uuid")
       expect(row["name"]).to eq("Rose family")
+    end
+
+    it "clears the old preferred name when another one becomes preferred" do
+      task.run
+      gz_csv(File.join(data_dir, "common_names_en.csv.gz"), CN_HEADERS,
+        [[SecureRandom.uuid, tc_id, "en", "Roses", "powo", "1"], [cn_id, tc_id, "en", "Rose family", "powo", "0"]])
+      task.run
+      expect(conn.select_values("SELECT name FROM common_names WHERE preferred")).to eq(["Roses"])
+    end
+
+    it "clears a preferred name that is no longer shipped, leaving other taxa and locales alone" do
+      other_tc = SecureRandom.uuid
+      conn.execute(<<~SQL)
+        INSERT INTO common_names (id, taxon_concept_id, locale, name, preferred) VALUES
+          (gen_random_uuid(), '#{tc_id}'::uuid, 'en', 'Dropped', true),
+          (gen_random_uuid(), '#{tc_id}'::uuid, 'pl', 'Różowate', true),
+          (gen_random_uuid(), '#{other_tc}'::uuid, 'en', 'Custom', true)
+      SQL
+      task.run
+      expect(conn.select_values("SELECT name FROM common_names WHERE preferred"))
+        .to contain_exactly("Rose family", "Różowate", "Custom")
+    end
+
+    it "moves a name to its new taxon" do
+      task.run
+      moved_to = SecureRandom.uuid
+      gz_csv(File.join(data_dir, "common_names_en.csv.gz"), CN_HEADERS,
+        [[SecureRandom.uuid, tc_id, "en", "Roses", "powo", "1"], [cn_id, moved_to, "en", "Rose family", "powo", "1"]])
+      task.run
+      expect(conn.select_value("SELECT taxon_concept_id FROM common_names WHERE id = '#{cn_id}'::uuid")).to eq(moved_to)
+    end
+
+    def matches(term)
+      conn.select_values("SELECT id FROM taxon_concepts WHERE search_vector @@ to_tsquery('simple', '#{term}')")
+    end
+
+    it "makes taxa searchable by scientific name and common name" do
+      task.run
+      expect(matches("rosaceae")).to eq([tc_id])
+      expect(matches("family")).to eq([tc_id])
+    end
+
+    it "refreshes the search index when a name changes" do
+      task.run
+      gz_csv(File.join(data_dir, "common_names_en.csv.gz"), CN_HEADERS, [[cn_id, tc_id, "en", "Rosids", "powo", "1"]])
+      task.run
+      expect(matches("rosids")).to eq([tc_id])
+      expect(matches("family")).to be_empty
+    end
+
+    it "still applies when the app has no search_vector column" do
+      conn.execute("ALTER TABLE taxon_concepts DROP COLUMN search_vector")
+      expect { task.run }.not_to raise_error
+    ensure
+      conn.execute("ALTER TABLE taxon_concepts ADD COLUMN search_vector tsvector")
     end
 
     it "emits a warning for locale files not in config.locales" do

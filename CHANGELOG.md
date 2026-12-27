@@ -2,7 +2,9 @@
 
 All notable changes to this project will be documented in this file.
 
-## [Unreleased]
+## [2.5.0] — 2026-12-28
+
+Adds Wikidata common names (en, es, fr, de, pl, pt) on the same data snapshot as 2.1.0. No ids changed <and no concordance entries were added.
 
 - `taxonomy:apply` now keeps at most one preferred common name per taxon and locale:
   it clears the old one when a release prefers a different name, or when two taxa are

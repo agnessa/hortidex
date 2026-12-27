@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [2.4.0] — 2026-12-27
+
+Code-only release: the bundled data is the same snapshot as 2.3.0.
+
+- Require Ruby 3.4 or newer (drop Ruby 3.3). Tested on Ruby 3.4, 4.0 and 4.1.
+- Load `cgi/escape` instead of `cgi`, which Ruby 4.0+ removed (it now prints a
+  warning when required).
+
 ## [2.3.0] — 2026-12-05
 
 Adds Weber-Kew family acronyms on the same data snapshot as 2.1.0. No ids changed

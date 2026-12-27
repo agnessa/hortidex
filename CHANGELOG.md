@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- `taxonomy:apply` now keeps at most one preferred common name per taxon and locale:
+  it clears the old one when a release prefers a different name, or when two taxa are
+  merged. Previously this failed in apps with a unique index on preferred names.
+- `taxonomy:apply` now moves an existing common name when its taxon changes.
+- `taxonomy:apply` now refreshes `search_vector`, so new names are searchable without
+  running `TaxonConcept.reindex` afterwards.
+
 ## [2.4.0] — 2026-12-27
 
 Code-only release: the bundled data is the same snapshot as 2.3.0.

@@ -32,6 +32,7 @@ module Hortidex
           apply_concordance(conn)
           upsert_taxon_concepts(conn)
           upsert_common_names(conn)
+          refresh_search_vector(conn)
         end
       rescue
         settle_run(conn, run_id, RUN_STATUS[:failed])
@@ -70,6 +71,24 @@ module Hortidex
         values = slice.map { |r| "(#{conn.quote(r["old_uuid"])}, #{conn.quote(r["new_uuid"])}, #{conn.quote(r["reason"])})" }.join(", ")
         conn.execute("INSERT INTO temp_concordance VALUES #{values}")
       end
+
+      # Taxa about to be merged may each have a preferred name for the same locale.
+      # Keep the surviving taxon's, so apps can enforce one per taxon and locale.
+      conn.execute(<<~SQL)
+        UPDATE common_names SET preferred = false
+        WHERE id IN (
+          SELECT id FROM (
+            SELECT cn.id, ROW_NUMBER() OVER (
+              PARTITION BY COALESCE(c.new_uuid::uuid, cn.taxon_concept_id), cn.locale
+              ORDER BY c.new_uuid IS NOT NULL, cn.id
+            ) AS position
+            FROM common_names cn
+            LEFT JOIN temp_concordance c ON c.old_uuid::uuid = cn.taxon_concept_id
+            WHERE cn.preferred
+          ) ranked
+          WHERE position > 1
+        )
+      SQL
 
       # Remap built-in FK columns before touching the primary key.
       [
@@ -189,11 +208,23 @@ module Hortidex
         end
       end
 
+      # Clear old preferred names wherever this release prefers a different one. Names
+      # dropped from the dataset are never deleted, so they are covered here too.
+      conn.execute(<<~SQL)
+        UPDATE common_names cn SET preferred = false
+        FROM temp_common_names t
+        WHERE cn.preferred AND t.preferred::boolean
+          AND cn.taxon_concept_id = t.taxon_concept_id::uuid
+          AND cn.locale = t.locale
+          AND cn.id <> t.id::uuid
+      SQL
+
       conn.execute(<<~SQL)
         INSERT INTO common_names (id, taxon_concept_id, locale, name, source, preferred)
         SELECT id::uuid, taxon_concept_id::uuid, locale, name, source, preferred::boolean
         FROM temp_common_names
         ON CONFLICT (id) DO UPDATE SET
+          taxon_concept_id = excluded.taxon_concept_id,
           name      = excluded.name,
           locale    = excluded.locale,
           source    = excluded.source,
@@ -201,6 +232,17 @@ module Hortidex
       SQL
 
       conn.execute("DROP TABLE temp_common_names")
+    end
+
+    # The upserts bypass the model callbacks that normally keep this up to date.
+    def refresh_search_vector(conn)
+      return unless conn.column_exists?(:taxon_concepts, :search_vector)
+
+      vector = TaxonConcept.search_vector_sql("taxon_concepts")
+      conn.execute(<<~SQL)
+        UPDATE taxon_concepts SET search_vector = #{vector}
+        WHERE search_vector IS DISTINCT FROM #{vector}
+      SQL
     end
 
     def start_run(conn)

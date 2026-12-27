@@ -32,13 +32,17 @@ module Hortidex
       after_commit :reindex_ancestor_path, on: [:create, :update], if: -> { previously_new_record? || saved_change_to_parent_id? }
     end
 
+    # Full-text index of a taxon: its scientific name plus all its common names.
+    # Names are aggregated in a fixed order so an unchanged taxon gets an equal vector.
+    def self.search_vector_sql(table_name)
+      "setweight(to_tsvector('simple', coalesce(#{table_name}.scientific_name, '')), 'B') || " \
+      "setweight(to_tsvector('simple', coalesce((SELECT string_agg(name, ' ' ORDER BY id) FROM common_names WHERE taxon_concept_id = #{table_name}.id), '')), 'A')"
+    end
+
     module ClassMethods
       def reindex(taxon_concept_id = nil)
         scope = taxon_concept_id ? where(id: taxon_concept_id) : all
-        scope.update_all(
-          "search_vector = setweight(to_tsvector('simple', coalesce(scientific_name, '')), 'B') || " \
-          "setweight(to_tsvector('simple', coalesce((SELECT string_agg(name, ' ') FROM common_names WHERE taxon_concept_id = #{table_name}.id), '')), 'A')"
-        )
+        scope.update_all("search_vector = #{TaxonConcept.search_vector_sql(table_name)}")
       end
 
       def reindex_ancestor_path(root_id)

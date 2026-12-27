@@ -46,8 +46,8 @@
 #   families, by source (see data/family_acronyms.csv); missing = no
 #   published code (left nil).
 ---
-version: 2.3.0
-generated_at: '2026-12-05'
+version: 2.5.0
+generated_at: '2026-12-27'
 source:
   powo:
     total: 1448984

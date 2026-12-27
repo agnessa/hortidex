@@ -5,7 +5,7 @@ require "spec_helper"
 RSpec.describe Hortidex::Attribution do
   describe ".sources" do
     it "loads one source per upstream dataset, in order" do
-      expect(described_class.sources.map(&:id)).to eq(%w[powo upov eupvp weber_kew])
+      expect(described_class.sources.map(&:id)).to eq(%w[powo upov eupvp wikidata weber_kew])
     end
 
     it "exposes references, empty when a source lists none" do

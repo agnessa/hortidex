@@ -73,6 +73,26 @@
     url: "https://ec.europa.eu/food/plant-variety-portal/"
     accessed_on: "2026-11-08"
 
+- id: wikidata
+  name: "Wikidata"
+  rightsholder: "Wikidata contributors"
+  url: "https://www.wikidata.org"
+  license:
+    name: "CC0 1.0"
+    url: "https://creativecommons.org/publicdomain/zero/1.0/"
+  description: >-
+    Common names in English, Spanish, French, German, Portuguese and Polish are
+    sourced from Wikidata, linked to WCVP taxonomy records by POWO identifier.
+  modifications: >-
+    Combines "taxon common name" statements with the titles of linked Wikipedia
+    articles. Scientific names and names already supplied by UPOV were removed,
+    and names recorded against a synonym are attached to its accepted taxon.
+  citation:
+    author: "Wikidata contributors"
+    title: "Wikidata"
+    url: "https://www.wikidata.org"
+    accessed_on: "2026-12-27"
+
 - id: weber_kew
   name: "Weber-Kew three-letter family acronyms"
   rightsholder: null

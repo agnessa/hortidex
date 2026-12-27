@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "yaml"
-require "cgi"
+require "cgi/escape"
 
 module Hortidex
   # Structured licence and citation details for the upstream taxonomy sources
